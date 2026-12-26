@@ -103,6 +103,24 @@ describe('reminder UI', () => {
     expect(await screen.findByText('この予定は削除済みか、保存期間を過ぎています')).toBeInTheDocument();
   });
 
+  it('opens the reminder, not an error, when its notification is tapped within the same minute', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-13T01:00:20.000Z') });
+    try {
+      const { phone, start } = await openApp();
+      phone.json = JSON.stringify({ version: 1, notificationsEnabled: true, reminders: [{
+        id: 'r1', content: '歯医者', scheduledAt: '2026-07-13T01:00:00.000Z',
+        createdAt: '2026-07-12T00:00:00.000Z', updatedAt: '2026-07-12T00:00:00.000Z', completedAt: null, notifications: [],
+      }] });
+      phone.openPath = '/notification/r1';
+      start();
+      expect(await screen.findByRole('heading', { name: '歯医者' })).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.getByRole('heading', { name: '歯医者' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows a read error with a retry', async () => {
     let broken = true;
     (await openApp({ load: () => { if (broken) throw new Error('読めません'); return null; } })).start();

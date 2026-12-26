@@ -51,7 +51,7 @@ final class AppTests: XCTestCase {
         add(content: "50% off", date: "1分後")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "50% off")).firstMatch.waitForExistence(timeout: 10))
         XCUIDevice.shared.press(.home)
-        openNotification("予定時刻です（", shot: "7-reminder", wait: 90)
+        openNotification("予定時刻です（", body: "50% off", shot: "7-reminder", wait: 90)
         XCTAssertTrue(app.staticTexts["50% off"].waitForExistence(timeout: 30))
     }
 
@@ -72,8 +72,8 @@ final class AppTests: XCTestCase {
     }
 
     /// The banner has no fixed name across iOS versions: any element that carries the text.
-    private func openNotification(_ text: String, shot name: String, wait: TimeInterval) {
-        let text = NSPredicate(format: "label CONTAINS %@", text)
+    private func openNotification(_ title: String, body: String? = nil, shot name: String, wait: TimeInterval) {
+        let text = NSPredicate(format: "label CONTAINS %@", title)
         let banner = springboard.descendants(matching: .any).matching(text).firstMatch
         if !banner.waitForExistence(timeout: wait) {
             // Shown and gone between two looks: it stays in the notification center.
@@ -82,6 +82,10 @@ final class AppTests: XCTestCase {
         }
         shot(name)
         XCTAssertTrue(banner.waitForExistence(timeout: 20))
+        if let body {
+            let shown = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", body)).firstMatch
+            XCTAssertTrue(shown.exists)
+        }
         banner.tap()
     }
 
