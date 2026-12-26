@@ -24,7 +24,7 @@ describe('reminder store', () => {
     expect(created.remainingNotificationCount).toBe(8);
     expect(app.saved()).toMatchObject({ version: 1, notificationsEnabled: true });
     expect(app.saved().reminders[0].notifications.at(-1)).toMatchObject({
-      kind: 'at_time', scheduledAt: '2026-07-13T01:00:00.000Z', body: '歯医者\n\n予定時刻になりました。（7月13日 10:00）',
+      kind: 'at_time', scheduledAt: '2026-07-13T01:00:00.000Z', title: '歯医者', body: '予定時刻になりました。（7月13日 10:00）',
     });
     expect((await app.open().listReminders()).map((item) => item.content)).toEqual(['歯医者']);
   });
@@ -51,7 +51,7 @@ describe('reminder store', () => {
     await app.store.updateReminder(id, { content: '後', scheduledAtText: '2026/7/13 10:00' });
     const after = app.saved().reminders[0].notifications;
     expect(after.map((item: { id: string }) => item.id)).toEqual(before.map((item: { id: string }) => item.id));
-    expect(after[0].body).toMatch(/^後\n\n/);
+    expect(after[0].title).toBe('後');
   });
 
   it('replaces the notifications when the time changes', async () => {

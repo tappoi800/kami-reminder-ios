@@ -44,7 +44,8 @@ final class NotificationScheduler {
 
     func sendTest() async throws {
         let content = UNMutableNotificationContent()
-        content.body = "テスト通知\n\n神リマインダーの通知テストです。"
+        content.title = "テスト通知"
+        content.body = "神リマインダーの通知テストです。"
         content.sound = .default
         content.userInfo = ["path": "/diagnostics"]
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
@@ -82,6 +83,7 @@ final class NotificationScheduler {
 
     nonisolated static func request(_ item: PlannedNotification) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
+        content.title = item.title
         content.body = item.body
         content.sound = .default
         content.threadIdentifier = item.reminderID

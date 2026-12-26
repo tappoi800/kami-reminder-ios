@@ -12,6 +12,7 @@ struct ReminderData: Decodable {
         let id: String
         let kind: String
         let scheduledAt: Date
+        let title: String
         let body: String
     }
 
@@ -38,6 +39,7 @@ struct PlannedNotification: Equatable {
     let id: String
     let reminderID: String
     let date: Date
+    let title: String
     let body: String
 
     /// iOS keeps 64 for an app; one is left for the test notification.
@@ -58,7 +60,7 @@ struct PlannedNotification: Equatable {
         let firstIDs = Set(first.map(\.1.id))
         let rest = coming.filter { !firstIDs.contains($0.1.id) }.prefix(limit - first.count)
         return (first + rest)
-            .map { PlannedNotification(id: $0.1.id, reminderID: $0.0, date: $0.1.scheduledAt, body: $0.1.body) }
+            .map { PlannedNotification(id: $0.1.id, reminderID: $0.0, date: $0.1.scheduledAt, title: $0.1.title, body: $0.1.body) }
             .sorted { ($0.date, $0.id) < ($1.date, $1.id) }
     }
 }

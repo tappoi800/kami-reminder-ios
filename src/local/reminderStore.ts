@@ -16,6 +16,7 @@ interface StoredNotification {
   id: string;
   kind: NotificationKind;
   scheduledAt: string;
+  title: string;
   body: string;
 }
 
@@ -104,7 +105,7 @@ export class ReminderStore {
       const validated = validateReminderInput(input, now);
       const reminder: Reminder = { id, ...validated, createdAt: existing.createdAt, updatedAt: nowIso(now) };
       const notifications = reminder.scheduledAt === existing.scheduledAt
-        ? existing.notifications.map((item) => ({ ...item, body: notificationBody(reminder, item) }))
+        ? existing.notifications.map((item) => ({ ...item, ...buildNotificationContent(reminder, item.kind) }))
         : this.schedule(reminder, now);
       const updated: StoredReminder = { ...reminder, completedAt: null, notifications };
       await this.save({ ...data, reminders: data.reminders.map((item) => item.id === id ? updated : item) });
@@ -176,7 +177,7 @@ export class ReminderStore {
 
   private schedule(reminder: Reminder, now: Date): StoredNotification[] {
     return generateNotificationSchedules(reminder.id, reminder.scheduledAt, now, this.createId)
-      .map(({ id, kind, scheduledAt }) => ({ id, kind, scheduledAt, body: notificationBody(reminder, { id, kind, scheduledAt }) }));
+      .map(({ id, kind, scheduledAt }) => ({ id, kind, scheduledAt, ...buildNotificationContent(reminder, kind) }));
   }
 
   private remaining(item: StoredReminder): StoredNotification[] {
@@ -208,10 +209,6 @@ function history(reminders: StoredReminder[], now: Date): StoredReminder[] {
     .filter((item) => isPast(item, nowIso(now)) && (item.completedAt ?? item.scheduledAt) >= cutoff)
     .sort((left, right) => right.scheduledAt.localeCompare(left.scheduledAt) || right.updatedAt.localeCompare(left.updatedAt))
     .slice(0, HISTORY_LIMIT);
-}
-
-function notificationBody(reminder: Reminder, item: { id: string; kind: NotificationKind; scheduledAt: string }): string {
-  return buildNotificationContent(reminder, item.kind, item.id, item.scheduledAt).body;
 }
 
 function toReminder({ id, content, scheduledAt, createdAt, updatedAt }: StoredReminder): Reminder {
