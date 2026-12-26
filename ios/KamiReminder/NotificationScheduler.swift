@@ -27,6 +27,17 @@ final class NotificationScheduler {
         await task.value
     }
 
+    /// For the shortcut: a failure is shown by the Shortcuts app.
+    func refillFromShortcut() async throws {
+        await reschedule()
+        if let problem { throw RefillFailed(errorDescription: problem) }
+        try ReminderFile.recordShortcutRefill(Date())
+    }
+
+    private struct RefillFailed: LocalizedError {
+        let errorDescription: String?
+    }
+
     func requestPermission() async throws -> Bool {
         try await center.requestAuthorization(options: [.alert, .sound])
     }
@@ -38,8 +49,14 @@ final class NotificationScheduler {
         case .denied: permission = "denied"
         default: permission = "granted"
         }
-        let reserved = await center.pendingNotificationRequests().filter { $0.identifier != Self.testID }.count
-        return ["permission": permission, "reserved": reserved, "problem": problem ?? NSNull()]
+        let reserved = await center.pendingNotificationRequests()
+            .filter { $0.identifier != Self.testID && $0.identifier != PlannedNotification.noticeID }.count
+        return [
+            "permission": permission,
+            "reserved": reserved,
+            "problem": problem ?? NSNull(),
+            "shortcutRefilledAt": ReminderFile.lastShortcutRefill() ?? NSNull(),
+        ]
     }
 
     func sendTest() async throws {
@@ -69,6 +86,8 @@ final class NotificationScheduler {
             // The same identifier replaces the one already held (its text may have changed).
             try await center.add(Self.request(item))
         }
+        // Done now: a notice that already rang has nothing left to ask.
+        center.removeDeliveredNotifications(withIdentifiers: [PlannedNotification.noticeID])
     }
 
     /// Takes a completed or deleted reminder's notifications off the lock screen.
@@ -86,11 +105,15 @@ final class NotificationScheduler {
         content.title = item.title
         content.body = item.body
         content.sound = .default
-        content.threadIdentifier = item.reminderID
-        var allowed = CharacterSet.alphanumerics
-        allowed.insert(charactersIn: "-_")
-        let id = item.reminderID.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
-        content.userInfo = ["path": "/notification/\(id)", "reminderID": item.reminderID]
+        if let reminderID = item.reminderID {
+            content.threadIdentifier = reminderID
+            var allowed = CharacterSet.alphanumerics
+            allowed.insert(charactersIn: "-_")
+            let id = reminderID.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+            content.userInfo = ["path": "/notification/\(id)", "reminderID": reminderID]
+        } else {
+            content.userInfo = ["path": "/"]
+        }
         // A fixed moment, wherever the iPhone is: the reminder's times are Japan time.
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!

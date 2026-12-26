@@ -6,6 +6,8 @@ export interface NativeStatus {
   reserved: number;
   /** Why the last reservation did not fully work. */
   problem: string | null;
+  /** When the shortcut「通知を補充」last ran. */
+  shortcutRefilledAt: string | null;
 }
 
 /** What the iOS app (ios/KamiReminder/Bridge.swift) does for the page. */
@@ -54,7 +56,7 @@ const BROWSER_KEY = 'kami-reminder';
 const browserBridge: NativeBridge = {
   load: async () => localStorage.getItem(BROWSER_KEY),
   save: async (json) => localStorage.setItem(BROWSER_KEY, json),
-  status: async () => ({ permission: 'denied', reserved: 0, problem: null }),
+  status: async () => ({ permission: 'denied', reserved: 0, problem: null, shortcutRefilledAt: null }),
   requestPermission: async () => false,
   sendTest: async () => { throw new Error('通知はiOSアプリでだけ使えます'); },
   openSettings: async () => undefined,
