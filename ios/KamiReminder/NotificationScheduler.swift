@@ -105,6 +105,7 @@ final class NotificationScheduler {
         content.title = item.title
         content.body = item.body
         content.sound = .default
+        content.interruptionLevel = item.timeSensitive ? .timeSensitive : .active
         if let reminderID = item.reminderID {
             content.threadIdentifier = reminderID
             var allowed = CharacterSet.alphanumerics

@@ -82,6 +82,23 @@ export function generateNotificationSchedules(
     }));
 }
 
+/**
+ * Whether it breaks through a Focus: the first one of the reminder's day, 3 hours before and 30 minutes before.
+ * `all`: every notification of the reminder, also those that have rung.
+ */
+export function isTimeSensitive(
+  item: Pick<NotificationSchedule, 'kind' | 'scheduledAt'>,
+  all: Array<Pick<NotificationSchedule, 'scheduledAt'>>,
+  reminderAt: string,
+): boolean {
+  if (item.kind === 'hours_3' || item.kind === 'minutes_30') return true;
+  const sameDay = all
+    .map((other) => other.scheduledAt)
+    .filter((at) => calendarDayDifference(at, reminderAt) === 0)
+    .sort();
+  return item.scheduledAt === sameDay[0];
+}
+
 function dayOffsetsFor(calendarDays: number): number[] {
   if (calendarDays >= 21) return [7, 3, 2, 1];
   if (calendarDays >= 7) return [3, 2, 1];

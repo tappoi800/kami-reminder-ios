@@ -6,7 +6,7 @@ final class PlanTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func notification(_ id: String, _ minutes: Double, kind: String = "minutes_10") -> ReminderData.Notification {
-        .init(id: id, kind: kind, scheduledAt: now.addingTimeInterval(minutes * 60), title: id, body: id)
+        .init(id: id, kind: kind, scheduledAt: now.addingTimeInterval(minutes * 60), title: id, body: id, timeSensitive: nil)
     }
 
     private func reminder(_ id: String, completedAt: String? = nil, _ items: [ReminderData.Notification]) -> ReminderData.Reminder {
@@ -19,6 +19,15 @@ final class PlanTests: XCTestCase {
             reminder("done", completedAt: "2026-01-01T00:00:00.000Z", [notification("done", 5)]),
         ])
         XCTAssertEqual(PlannedNotification.plan(data, now: now).map(\.id), ["soon", "later"])
+    }
+
+    func testReadsTheFileOfVersion010() throws {
+        let json = """
+        {"version":1,"notificationsEnabled":true,"reminders":[{"id":"r1","completedAt":null,\
+        "notifications":[{"id":"n1","kind":"hours_3","scheduledAt":"2099-07-13T01:00:00.000Z","title":"歯医者","body":"本文"}]}]}
+        """
+        let item = try XCTUnwrap(PlannedNotification.plan(try ReminderData.decode(json), now: now).first)
+        XCTAssertEqual(NotificationScheduler.request(item).content.interruptionLevel, .active)
     }
 
     func testPlansNothingWhenTurnedOff() {
@@ -81,13 +90,14 @@ final class PlanTests: XCTestCase {
         let json = """
         {"version":1,"notificationsEnabled":true,"reminders":[{"id":"r1","content":"歯医者","scheduledAt":"2099-07-13T01:00:00.000Z",\
         "createdAt":"2026-07-12T00:00:00.000Z","updatedAt":"2026-07-12T00:00:00.000Z","completedAt":null,\
-        "notifications":[{"id":"n1","kind":"at_time","scheduledAt":"2099-07-13T01:00:00.000Z","title":"歯医者","body":"予定時刻になりました。"}]}]}
+        "notifications":[{"id":"n1","kind":"at_time","scheduledAt":"2099-07-13T01:00:00.000Z","title":"予定時刻です","body":"歯医者","timeSensitive":true}]}]}
         """
         let plan = PlannedNotification.plan(try ReminderData.decode(json), now: now)
         let request = NotificationScheduler.request(try XCTUnwrap(plan.first))
         XCTAssertEqual(request.identifier, "n1")
-        XCTAssertEqual(request.content.title, "歯医者")
-        XCTAssertEqual(request.content.body, "予定時刻になりました。")
+        XCTAssertEqual(request.content.title, "予定時刻です")
+        XCTAssertEqual(request.content.body, "歯医者")
+        XCTAssertEqual(request.content.interruptionLevel, .timeSensitive)
         XCTAssertEqual(request.content.userInfo["path"] as? String, "/notification/r1")
         let trigger = try XCTUnwrap(request.trigger as? UNCalendarNotificationTrigger)
         XCTAssertEqual(trigger.nextTriggerDate(), ISO8601DateFormatter().date(from: "2099-07-13T01:00:00Z"))

@@ -6,30 +6,26 @@ export interface NotificationContent {
   body: string;
 }
 
-const messages: Record<NotificationKind, string> = {
-  day_7: '予定まであと7日です',
-  day_3: '予定まであと3日です',
-  day_2: '予定まであと2日です',
+/** Short: the title is one line, and the date must fit after it. */
+const labels: Record<NotificationKind, string> = {
+  day_7: 'あと7日',
+  day_3: 'あと3日',
+  day_2: 'あと2日',
   day_1: '予定は明日です',
   same_day_6: '本日の予定です',
-  hours_3: '予定まであと3時間です',
-  hours_2: '予定まであと2時間です',
-  hour_1: '予定まであと1時間です',
-  minutes_30: '予定まであと30分です',
-  minutes_10: '予定まであと10分です',
-  minutes_5: '予定まであと5分です',
-  at_time: '予定時刻になりました',
+  hours_3: 'あと3時間',
+  hours_2: 'あと2時間',
+  hour_1: 'あと1時間',
+  minutes_30: 'あと30分',
+  minutes_10: 'あと10分',
+  minutes_5: 'あと5分',
+  at_time: '予定時刻です',
 };
 
-/**
- * Title: the reminder's first line. Body: why it rings now, then the other lines.
- * A banner shows only the first lines, so both of these must come first.
- */
+/** Title: how long is left and when. Body: the reminder as written, which may be long. */
 export function buildNotificationContent(reminder: Reminder, kind: NotificationKind): NotificationContent {
-  const [title, ...rest] = reminder.content
-    .split(/\r\n?|\n/)
-    .map((line) => line.replace(/[\t ]+/g, ' ').trim())
-    .filter(Boolean);
-  const reason = `${messages[kind]}。（${formatTokyoDateTime(reminder.scheduledAt, false)}）`;
-  return { title: title ?? '', body: [reason, ...rest].join('\n') };
+  return {
+    title: `${labels[kind]}（${formatTokyoDateTime(reminder.scheduledAt, false)}）`,
+    body: reminder.content,
+  };
 }

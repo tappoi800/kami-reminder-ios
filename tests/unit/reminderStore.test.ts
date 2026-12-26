@@ -24,7 +24,7 @@ describe('reminder store', () => {
     expect(created.remainingNotificationCount).toBe(8);
     expect(app.saved()).toMatchObject({ version: 1, notificationsEnabled: true });
     expect(app.saved().reminders[0].notifications.at(-1)).toMatchObject({
-      kind: 'at_time', scheduledAt: '2026-07-13T01:00:00.000Z', title: '歯医者', body: '予定時刻になりました。（7月13日 10:00）',
+      kind: 'at_time', scheduledAt: '2026-07-13T01:00:00.000Z', title: '予定時刻です（7月13日 10:00）', body: '歯医者', timeSensitive: false,
     });
     expect((await app.open().listReminders()).map((item) => item.content)).toEqual(['歯医者']);
   });
@@ -51,7 +51,26 @@ describe('reminder store', () => {
     await app.store.updateReminder(id, { content: '後', scheduledAtText: '2026/7/13 10:00' });
     const after = app.saved().reminders[0].notifications;
     expect(after.map((item: { id: string }) => item.id)).toEqual(before.map((item: { id: string }) => item.id));
-    expect(after[0].title).toBe('後');
+    expect(after[0].body).toBe('後');
+  });
+
+  it('renews the notifications of reminders saved by version 0.1.0, once', async () => {
+    const app = setup();
+    await app.store.createReminder({ content: '歯医者', scheduledAtText: '2026/7/13 15:00' });
+    const current = app.file.json;
+    const old = app.saved();
+    for (const item of old.reminders[0].notifications) {
+      item.title = '歯医者';
+      item.body = '前の本文';
+      delete item.timeSensitive;
+    }
+    app.file.json = JSON.stringify(old);
+    app.setNow('2026-07-13T00:00:00.000Z');
+    const store = app.open();
+    await store.listReminders();
+    expect(app.file.json).toBe(current);
+    app.file.fail = true;
+    await expect(app.open().listReminders()).resolves.toHaveLength(1);
   });
 
   it('replaces the notifications when the time changes', async () => {

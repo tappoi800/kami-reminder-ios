@@ -4,7 +4,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Header } from '../components/Header';
 import { ReminderFormModal } from '../components/ReminderFormModal';
 import { ErrorState, LoadingState } from '../components/States';
-import { formatTokyoDateTime } from '../domain/time';
+import { formatTokyoDateTime, nowIso } from '../domain/time';
 import type { NotificationKind } from '../domain/types';
 import type { ReminderInput } from '../domain/validation';
 import { useAsync } from '../hooks/useAsync';
@@ -22,7 +22,7 @@ export function ReminderDetailPage({ id, notify }: { id: string; notify: (messag
   const [confirm, setConfirm] = useState<'complete' | 'delete' | null>(null);
 
   useEffect(() => {
-    if (detail.data && detail.data.scheduledAt < new Date().toISOString()) {
+    if (detail.data && detail.data.scheduledAt < nowIso()) {
       navigate(`/history/${encodeURIComponent(id)}`, true);
     }
   }, [detail.data, id]);
