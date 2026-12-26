@@ -1,0 +1,63 @@
+name: KamiReminder
+options:
+  bundleIdPrefix: com.tappoi800
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: ja
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  KamiReminder:
+    type: application
+    platform: iOS
+    scheme:
+      testTargets:
+        - KamiReminderTests
+        - KamiReminderUITests
+    sources:
+      - path: ios/KamiReminder
+      # The page, built first by `npm run build`.
+      - path: dist/web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tappoi800.kamireminder
+        PRODUCT_NAME: KamiReminder
+        INFOPLIST_FILE: ios/KamiReminder/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  KamiReminderTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ios/KamiReminderTests
+    dependencies:
+      - target: KamiReminder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tappoi800.kamireminder.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/KamiReminder.app/KamiReminder"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  KamiReminderUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ios/KamiReminderUITests
+    dependencies:
+      - target: KamiReminder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tappoi800.kamireminder.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: KamiReminder
