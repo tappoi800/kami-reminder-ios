@@ -1,4 +1,0 @@
-# Run `npm run vapid:generate` and paste the generated values here for local Push testing.
-VAPID_PUBLIC_KEY=
-VAPID_PRIVATE_KEY=
-

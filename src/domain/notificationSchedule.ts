@@ -25,7 +25,7 @@ export function generateNotificationSchedules(
   reminderId: string,
   scheduledAt: string,
   registeredAt: Date,
-  createId: () => string = () => crypto.randomUUID(),
+  createId: () => string,
 ): NotificationSchedule[] {
   const scheduled = floorToMinute(scheduledAt);
   const registered = floorToMinute(registeredAt);
@@ -72,7 +72,6 @@ export function generateNotificationSchedules(
     }
   }
 
-  const timestamp = registered.toISOString();
   return [...deduplicated.values()]
     .sort((left, right) => left.at.getTime() - right.at.getTime())
     .map((candidate) => ({
@@ -80,13 +79,6 @@ export function generateNotificationSchedules(
       reminderId,
       scheduledAt: candidate.at.toISOString(),
       kind: candidate.kind,
-      status: 'pending',
-      attemptCount: 0,
-      nextAttemptAt: candidate.at.toISOString(),
-      sentAt: null,
-      lastError: null,
-      createdAt: timestamp,
-      updatedAt: timestamp,
     }));
 }
 

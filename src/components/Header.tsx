@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { APP_NAME } from '../config';
+import { notifications } from '../api';
+import { APP_ACTIVE_EVENT, APP_NAME } from '../config';
 import { navigate } from '../router';
 
 type HeaderView = 'upcoming' | 'history';
@@ -9,19 +10,12 @@ export function Header({ simple = false, activeView }: { simple?: boolean; activ
 
   useEffect(() => {
     if (simple) return;
-    const refresh = async () => {
-      if (!('Notification' in window) || !('serviceWorker' in navigator)) {
-        setNotificationReady(false);
-        return;
-      }
-      const registration = await navigator.serviceWorker.getRegistration();
-      const subscription = await registration?.pushManager.getSubscription();
-      setNotificationReady(Notification.permission === 'granted' && Boolean(subscription));
+    const refresh = () => {
+      void notifications.status().then((status) => setNotificationReady(status.active && !status.problem), () => setNotificationReady(null));
     };
-    const onVisibilityChange = () => { if (document.visibilityState === 'visible') void refresh(); };
-    void refresh();
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+    refresh();
+    window.addEventListener(APP_ACTIVE_EVENT, refresh);
+    return () => window.removeEventListener(APP_ACTIVE_EVENT, refresh);
   }, [simple]);
 
   return (

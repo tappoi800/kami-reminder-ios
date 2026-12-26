@@ -1,10 +1,10 @@
+import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
-await Promise.all(
-  [192, 512].map((size) =>
-    sharp('public/icons/icon.svg')
-      .resize(size, size)
-      .png({ compressionLevel: 9 })
-      .toFile(`public/icons/icon-${size}.png`),
-  ),
-);
+// iOS rounds the corners itself and refuses an icon with transparency.
+const svg = (await readFile('scripts/icon.svg', 'utf8')).replace(' rx="112"', '');
+await sharp(Buffer.from(svg), { density: 144 })
+  .resize(1024, 1024)
+  .flatten({ background: '#2563eb' })
+  .png({ compressionLevel: 9 })
+  .toFile('ios/KamiReminder/Assets.xcassets/AppIcon.appiconset/icon.png');

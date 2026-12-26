@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../api';
+import { api, notifications } from '../api';
 import { Header } from '../components/Header';
 import { ReminderCard } from '../components/ReminderCard';
 import { ReminderFormModal } from '../components/ReminderFormModal';
@@ -15,6 +15,7 @@ export function HomePage({ notify }: { notify: (message: string) => void }) {
     setAdding(false);
     await reminders.reload();
     notify('予定を追加しました');
+    await notifications.askOnce().catch(() => undefined);
   }
   return (
     <>

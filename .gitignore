@@ -1,14 +1,12 @@
 node_modules/
 dist/
+build/
+*.xcodeproj/
 coverage/
 playwright-report/
 test-results/
-.wrangler/
-.dev.vars
 .env
 .env.*
-!.env.example
-wrangler.jsonc
+*.p8
 *.log
 .DS_Store
-

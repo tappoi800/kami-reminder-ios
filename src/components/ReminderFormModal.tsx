@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ApiError } from '../api';
 import { parseReminderDateTime, toDateTimeTextInput } from '../domain/dateTimeParser';
 import type { Reminder } from '../domain/types';
-import type { ReminderInput } from '../domain/validation';
+import { type ReminderInput, ValidationError } from '../domain/validation';
 import { Modal } from './Modal';
 
 interface Props {
@@ -44,7 +43,7 @@ export function ReminderFormModal({ reminder, onCancel, onSave }: Props) {
     try {
       await onSave(value);
     } catch (caught) {
-      if (caught instanceof ApiError) setErrors(caught.fields);
+      if (caught instanceof ValidationError) setErrors(caught.fields);
       setError(caught instanceof Error ? caught.message : '保存できませんでした');
       setSaving(false);
     }
