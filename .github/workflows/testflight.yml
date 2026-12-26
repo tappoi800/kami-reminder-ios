@@ -62,7 +62,7 @@ jobs:
           printf '%s' "$ASC_KEY_P8" > "$KEY_PATH"
           echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
-      - name: Register the bundle ID and its capabilities if needed
+      - name: Register the bundle ID if needed
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -131,13 +131,14 @@ jobs:
                        -authenticationKeyID "$ASC_KEY_ID" \
                        -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           }
-          # First to a file, to see that the signed app may send Time Sensitive notifications.
+          # First to a file, to see that the signed app may send Time Sensitive notifications. The App Store Connect
+          # API cannot enable them for the App ID: the signing has to, or the owner in the developer portal.
           export_archive build/export
           unzip -q build/export/*.ipa -d build/signed
           codesign -d --entitlements - --xml build/signed/Payload/KamiReminder.app > build/signed.plist 2>/dev/null
           ALLOWED=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.usernotifications.time-sensitive' build/signed.plist || true)
           if [ "$ALLOWED" != "true" ]; then
-            echo "::error::The signed app has no Time Sensitive entitlement"
+            echo "::error::The signed app has no Time Sensitive entitlement. Enable it for the App ID at developer.apple.com"
             exit 1
           fi
           echo "OK: the signed app may send Time Sensitive notifications"
