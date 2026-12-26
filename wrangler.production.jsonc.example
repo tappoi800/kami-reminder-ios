@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "kami-reminder",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-07-12",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kami-reminder",
+      "database_id": "<YOUR_D1_DATABASE_ID>"
+    }
+  ],
+  "vars": {
+    "VAPID_SUBJECT": "mailto:<YOUR_CONTACT_EMAIL>",
+    "REQUIRE_ACCESS_JWT": "true",
+    "ACCESS_TEAM_DOMAIN": "https://<YOUR_TEAM>.cloudflareaccess.com",
+    "ACCESS_AUD": "<YOUR_ACCESS_APPLICATION_AUD>"
+  },
+  "triggers": {
+    "crons": ["* * * * *"]
+  }
+}
