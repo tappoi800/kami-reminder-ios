@@ -4,13 +4,6 @@ import { formatTokyoDateTime } from './time';
 export interface NotificationContent {
   title: string;
   body: string;
-  data: {
-    url: string;
-    reminderId: string;
-    notificationScheduleId: string;
-    scheduledAt: string;
-    reminderScheduledAt: string;
-  };
 }
 
 const messages: Record<NotificationKind, string> = {
@@ -28,29 +21,15 @@ const messages: Record<NotificationKind, string> = {
   at_time: '予定時刻になりました',
 };
 
-export function buildNotificationContent(
-  reminder: Reminder,
-  kind: NotificationKind,
-  notificationScheduleId: string,
-  notificationScheduledAt: string,
-): NotificationContent {
-  const content = reminder.content
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
+/**
+ * Title: the reminder's first line. Body: why it rings now, then the other lines.
+ * A banner shows only the first lines, so both of these must come first.
+ */
+export function buildNotificationContent(reminder: Reminder, kind: NotificationKind): NotificationContent {
+  const [title, ...rest] = reminder.content
+    .split(/\r\n?|\n/)
     .map((line) => line.replace(/[\t ]+/g, ' ').trim())
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-  return {
-    title: '',
-    body: `${content}\n\n${messages[kind]}。（${formatTokyoDateTime(reminder.scheduledAt, false)}）`,
-    data: {
-      url: `/notification/${encodeURIComponent(reminder.id)}`,
-      reminderId: reminder.id,
-      notificationScheduleId,
-      scheduledAt: notificationScheduledAt,
-      reminderScheduledAt: reminder.scheduledAt,
-    },
-  };
+    .filter(Boolean);
+  const reason = `${messages[kind]}。（${formatTokyoDateTime(reminder.scheduledAt, false)}）`;
+  return { title: title ?? '', body: [reason, ...rest].join('\n') };
 }
-

@@ -1,23 +1,78 @@
 name: CI
 
+# Uses no secrets.
 on:
   push:
-    branches: [main, codex/initial-reminder-mvp]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  quality:
+  web:
+    name: Page checks
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps webkit
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test
-      - run: npm run build
+      - run: npx playwright install --with-deps webkit
       - run: npm run test:e2e
+
+  ios:
+    name: iOS build and tests
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "26.6"
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Pick an iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print([d for runtime, ds in devices.items() if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")][-1]["udid"])')
+          xcrun simctl list devices | grep "$UDID"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Build and test
+        run: |
+          xcodebuild test -project KamiReminder.xcodeproj -scheme KamiReminder \
+                     -destination "platform=iOS Simulator,id=$UDID" \
+                     -derivedDataPath build/DerivedData -resultBundlePath build/tests.xcresult
+      - name: Collect screenshots
+        if: ${{ !cancelled() }}
+        run: xcrun xcresulttool export attachments --path build/tests.xcresult --output-path build/shots
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: build/shots
+          if-no-files-found: warn

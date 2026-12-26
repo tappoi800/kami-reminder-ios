@@ -1,10 +1,3 @@
-export type NotificationStatus =
-  | 'pending'
-  | 'retrying'
-  | 'sent'
-  | 'cancelled'
-  | 'expired';
-
 export type NotificationKind =
   | 'day_7'
   | 'day_3'
@@ -34,51 +27,14 @@ export interface ReminderHistoryEntry extends Reminder {
   completedAt: string | null;
 }
 
-export type NotificationTargetKind = 'upcoming' | 'history';
-
-export interface NotificationTarget {
-  kind: NotificationTargetKind;
-  path: string;
-}
-
 export interface NotificationSchedule {
   id: string;
   reminderId: string;
   scheduledAt: string;
   kind: NotificationKind;
-  status: NotificationStatus;
-  attemptCount: number;
-  nextAttemptAt: string | null;
-  sentAt: string | null;
-  lastError: string | null;
-  createdAt: string;
-  updatedAt: string;
-  claimToken?: string | null;
-  claimedAt?: string | null;
-}
-
-export interface PushSubscriptionRecord {
-  id: string;
-  endpoint: string;
-  p256dh: string;
-  auth: string;
-  isActive: boolean;
-  lastSuccessAt: string | null;
-  lastFailureAt: string | null;
-  lastError: string | null;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface ReminderWithNotifications extends Reminder {
   notifications: NotificationSchedule[];
   remainingNotificationCount: number;
-}
-
-export interface Diagnostics {
-  activeSubscriptionCount: number;
-  inactiveSubscriptionCount: number;
-  lastSuccessAt: string | null;
-  lastError: string | null;
-  vapidPublicKey: string | null;
 }
