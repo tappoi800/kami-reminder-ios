@@ -38,6 +38,45 @@ final class PlanTests: XCTestCase {
         XCTAssertFalse(plan.contains { $0.id == "far-10" })
     }
 
+    func testAsksToOpenTheAppOnlyWhenSomethingIsLeftOut() {
+        let fits = ReminderData(notificationsEnabled: true, reminders: [
+            reminder("a", (0..<PlannedNotification.limit).map { notification("n\($0)", Double($0 + 1)) }),
+        ])
+        XCTAssertFalse(PlannedNotification.plan(fits, now: now).contains { $0.id == PlannedNotification.noticeID })
+
+        // Every two hours: the 63rd has no place.
+        let tooMany = ReminderData(notificationsEnabled: true, reminders: [
+            reminder("a", (1...70).map { notification("n\($0)", Double($0 * 120)) }),
+        ])
+        let plan = PlannedNotification.plan(tooMany, now: now)
+        XCTAssertEqual(plan.count, PlannedNotification.limit)
+        let notice = plan.first { $0.id == PlannedNotification.noticeID }
+        XCTAssertEqual(notice?.date, PlannedNotification.noticeDate(
+            leftOut: now.addingTimeInterval(63 * 7200), next: now.addingTimeInterval(7200)))
+        XCTAssertFalse(plan.contains { $0.id == "n63" })
+        XCTAssertEqual(notice.map { NotificationScheduler.request($0).content.userInfo["path"] as? String }, "/")
+    }
+
+    func testNoticeAvoidsTheNightAndWaitsForAFreePlace() {
+        func at(_ text: String) -> Date { ISO8601DateFormatter().date(from: text + ":00+09:00")! }
+        let early = at("2027-01-01T00:00")
+        // By day: an hour before.
+        XCTAssertEqual(PlannedNotification.noticeDate(leftOut: at("2027-01-10T15:00"), next: early), at("2027-01-10T14:00"))
+        // Early morning and late evening: 21:00 the evening before.
+        XCTAssertEqual(PlannedNotification.noticeDate(leftOut: at("2027-01-10T06:00"), next: early), at("2027-01-09T21:00"))
+        XCTAssertEqual(PlannedNotification.noticeDate(leftOut: at("2027-01-10T23:30"), next: early), at("2027-01-10T21:00"))
+        // Nothing has rung by then: just after the next one.
+        XCTAssertEqual(PlannedNotification.noticeDate(leftOut: at("2027-01-10T15:00"), next: at("2027-01-10T14:30")), at("2027-01-10T14:31"))
+    }
+
+    @MainActor
+    func testShortcutRefillLeavesItsTime() async throws {
+        let before = Date()
+        _ = try await RefillIntent().perform()
+        let last = try XCTUnwrap(ReminderFile.lastShortcutRefill().flatMap { ISO8601DateFormatter().date(from: $0) })
+        XCTAssertGreaterThanOrEqual(last.timeIntervalSince(before), -1)
+    }
+
     func testReadsThePageDataAndReservesTheExactMoment() throws {
         let json = """
         {"version":1,"notificationsEnabled":true,"reminders":[{"id":"r1","content":"歯医者","scheduledAt":"2099-07-13T01:00:00.000Z",\

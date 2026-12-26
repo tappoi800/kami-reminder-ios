@@ -11,7 +11,7 @@ async function openApp(answers: Record<string, Answer> = {}) {
   const standard: Record<string, Answer> = {
     load: () => phone.json,
     save: ({ json }) => { phone.json = json!; return true; },
-    status: () => ({ permission: phone.permission, reserved: 3, problem: null }),
+    status: () => ({ permission: phone.permission, reserved: 3, problem: null, shortcutRefilledAt: null }),
     requestPermission: () => { phone.permission = 'granted'; return true; },
     takeOpenPath: () => { const path = phone.openPath; phone.openPath = null; return path; },
   };

@@ -3,6 +3,7 @@ import { notifications } from '../api';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Header } from '../components/Header';
 import { ErrorState, LoadingState } from '../components/States';
+import { formatTokyoDateTime } from '../domain/time';
 import { useAsync } from '../hooks/useAsync';
 
 const permissionLabels = { granted: '許可済み', denied: '拒否', notDetermined: '未設定' };
@@ -56,6 +57,7 @@ export function DiagnosticsPage({ notify }: { notify: (message: string) => void 
               <Status label="iPhoneの通知許可" value={permissionLabels[data.permission]} good={data.permission === 'granted'} />
               <Status label="このアプリの通知" value={data.active ? '有効' : '無効'} good={data.active} />
               <Status label="予約済みの通知" value={`${data.reserved}件`} good={data.active} />
+              <Status label="ショートカットでの補充" value={data.shortcutRefilledAt ? formatTokyoDateTime(data.shortcutRefilledAt, false) : 'まだありません'} good={Boolean(data.shortcutRefilledAt)} />
             </section>
             <section className="detail-section diagnostic-actions">
               <h2>通知の操作</h2>
@@ -66,7 +68,7 @@ export function DiagnosticsPage({ notify }: { notify: (message: string) => void 
             </section>
             <section className="detail-section">
               <h2>通知の予約について</h2>
-              <p className="muted">iOSが予約できる通知は1つのアプリにつき64件までです。各予定の「予定時刻」の通知を優先し、残りは近い順に予約します。入りきらない通知は、アプリを開いたときなどに補充します。</p>
+              <p className="muted">iOSが予約できる通知は1つのアプリにつき64件までです。各予定の「予定時刻」の通知を優先し、残りは近い順に予約します。入りきらない通知は、アプリを開いたときや、「ショートカット」アプリで「通知を補充」を実行したときに補充します。補充が必要になる前に、お知らせも届きます。</p>
             </section>
           </>
         )}
