@@ -5,6 +5,11 @@ final class AppTests: XCTestCase {
     private let app = XCUIApplication()
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
+    /// A reminder's card is one button named with its time and text.
+    private var card: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "dentist")).firstMatch
+    }
+
     override func setUp() {
         continueAfterFailure = false
     }
@@ -32,12 +37,12 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 20))
         shot("3-permission")
         alert.buttons.element(boundBy: alert.buttons.count - 1).tap()
-        XCTAssertTrue(app.staticTexts["dentist"].waitForExistence(timeout: 10))
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
 
         // Saved: still there in a new run of the app.
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.staticTexts["dentist"].waitForExistence(timeout: 60))
+        XCTAssertTrue(card.waitForExistence(timeout: 60))
         shot("4-list")
 
         app.buttons["通知設定・診断"].tap()
