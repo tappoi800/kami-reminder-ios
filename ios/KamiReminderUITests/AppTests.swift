@@ -52,11 +52,22 @@ final class AppTests: XCTestCase {
 
         app.buttons["テスト通知を送信"].tap()
         XCUIDevice.shared.press(.home)
-        let banner = springboard.otherElements["NotificationShortLookView"].firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 30))
-        shot("6-banner")
-        banner.tap()
+        openTestNotification()
         XCTAssertTrue(app.staticTexts["予約済みの通知"].waitForExistence(timeout: 30))
+    }
+
+    /// The banner has no fixed name across iOS versions: any element that carries the text.
+    private func openTestNotification() {
+        let text = NSPredicate(format: "label CONTAINS %@", "テスト通知")
+        let banner = springboard.descendants(matching: .any).matching(text).firstMatch
+        if !banner.waitForExistence(timeout: 40) {
+            // Shown and gone between two looks: it stays in the notification center.
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.0))
+                .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)))
+        }
+        shot("6-notification")
+        XCTAssertTrue(banner.waitForExistence(timeout: 20))
+        banner.tap()
     }
 
     private func shot(_ name: String) {
