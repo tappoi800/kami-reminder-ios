@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateNotificationSchedules } from '../../src/domain/notificationSchedule';
+import { generateNotificationSchedules, isTimeSensitive } from '../../src/domain/notificationSchedule';
 import { tokyoLocalToUtc, toTokyoInput } from '../../src/domain/time';
 
 let id = 0;
@@ -114,3 +114,17 @@ describe('notification schedule generation', () => {
   });
 });
 
+
+describe('time sensitive notifications', () => {
+  it.each([
+    ['午後の予定', '2026-07-01', '15:00', ['06:00', '12:00', '14:30']],
+    ['午前の予定', '2026-07-01', '10:00', ['06:00', '07:00', '09:30']],
+    ['早朝の予定', '2026-07-01', '08:00', ['06:00', '07:30']],
+    ['当日に登録', '2026-07-20', '18:00', ['16:00', '17:30']],
+  ])('%s', (_name, registerDate, eventTime, expected) => {
+    const items = generated(registerDate, '15:00', '2026-07-20', eventTime);
+    const reminderAt = tokyoLocalToUtc('2026-07-20', eventTime);
+    const sensitive = items.filter((item) => isTimeSensitive(item, items, reminderAt));
+    expect(localTimes(sensitive)).toEqual(expected.map((time) => `2026-07-20 ${time}`));
+  });
+});

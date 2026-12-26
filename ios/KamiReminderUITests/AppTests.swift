@@ -19,18 +19,7 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["これからの予定はありません"].waitForExistence(timeout: 60))
         shot("1-empty")
 
-        app.buttons["予定を追加"].firstMatch.tap()
-        let content = app.textViews.firstMatch
-        XCTAssertTrue(content.waitForExistence(timeout: 10))
-        content.tap()
-        content.typeText("dentist")
-        let date = app.textFields.firstMatch
-        date.tap()
-        date.typeText("2099/7/20 10:00")
-        shot("2-form")
-        // The page's own button behind the form has the same name: the form's is the last one.
-        let save = app.buttons.matching(identifier: "予定を追加")
-        save.element(boundBy: save.count - 1).tap()
+        add(content: "dentist", date: "2099/7/20 10:00", shot: "2-form")
 
         // Asked after the first reminder: its last button allows.
         let alert = springboard.alerts.firstMatch
@@ -52,20 +41,46 @@ final class AppTests: XCTestCase {
 
         app.buttons["テスト通知を送信"].tap()
         XCUIDevice.shared.press(.home)
-        openTestNotification()
+        openNotification("テスト通知", shot: "6-notification", wait: 40)
         XCTAssertTrue(app.staticTexts["予約済みの通知"].waitForExistence(timeout: 30))
+
+        // A real one, a minute later. The body shows the reminder as written, "%" included.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(card.waitForExistence(timeout: 60))
+        add(content: "50% off", date: "1分後")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "50% off")).firstMatch.waitForExistence(timeout: 10))
+        XCUIDevice.shared.press(.home)
+        openNotification("予定時刻です（", shot: "7-reminder", wait: 90)
+        XCTAssertTrue(app.staticTexts["50% off"].waitForExistence(timeout: 30))
+    }
+
+    /// Fills in the form and saves it.
+    private func add(content text: String, date dateText: String, shot name: String? = nil) {
+        app.buttons["予定を追加"].firstMatch.tap()
+        let content = app.textViews.firstMatch
+        XCTAssertTrue(content.waitForExistence(timeout: 10))
+        content.tap()
+        content.typeText(text)
+        let date = app.textFields.firstMatch
+        date.tap()
+        date.typeText(dateText)
+        if let name { shot(name) }
+        // The page's own button behind the form has the same name: the form's is the last one.
+        let save = app.buttons.matching(identifier: "予定を追加")
+        save.element(boundBy: save.count - 1).tap()
     }
 
     /// The banner has no fixed name across iOS versions: any element that carries the text.
-    private func openTestNotification() {
-        let text = NSPredicate(format: "label CONTAINS %@", "テスト通知")
+    private func openNotification(_ text: String, shot name: String, wait: TimeInterval) {
+        let text = NSPredicate(format: "label CONTAINS %@", text)
         let banner = springboard.descendants(matching: .any).matching(text).firstMatch
-        if !banner.waitForExistence(timeout: 40) {
+        if !banner.waitForExistence(timeout: wait) {
             // Shown and gone between two looks: it stays in the notification center.
             springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.0))
                 .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)))
         }
-        shot("6-notification")
+        shot(name)
         XCTAssertTrue(banner.waitForExistence(timeout: 20))
         banner.tap()
     }

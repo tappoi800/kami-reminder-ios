@@ -14,6 +14,8 @@ struct ReminderData: Decodable {
         let scheduledAt: Date
         let title: String
         let body: String
+        /// None in a file saved by version 0.1.0, until the page renews it.
+        let timeSensitive: Bool?
     }
 
     let notificationsEnabled: Bool
@@ -42,6 +44,8 @@ struct PlannedNotification: Equatable {
     let date: Date
     let title: String
     let body: String
+    /// Breaks through a Focus, if the iPhone's settings let it.
+    let timeSensitive: Bool
 
     /// iOS keeps 64 for an app; one is left for the test notification.
     static let limit = 63
@@ -65,7 +69,9 @@ struct PlannedNotification: Equatable {
         let places = coming.count > limit ? limit - 1 : limit
         let rest = others.prefix(places - first.count)
         var plan = (first + rest).map {
-            PlannedNotification(id: $0.1.id, reminderID: $0.0, date: $0.1.scheduledAt, title: $0.1.title, body: $0.1.body)
+            PlannedNotification(
+                id: $0.1.id, reminderID: $0.0, date: $0.1.scheduledAt,
+                title: $0.1.title, body: $0.1.body, timeSensitive: $0.1.timeSensitive ?? false)
         }
         if let leftOut = others.dropFirst(rest.count).first?.1.scheduledAt, let next = coming.first?.1.scheduledAt {
             plan.append(PlannedNotification(
@@ -73,7 +79,8 @@ struct PlannedNotification: Equatable {
                 reminderID: nil,
                 date: noticeDate(leftOut: leftOut, next: next),
                 title: "通知の補充",
-                body: "アプリを開くと続きの通知を予約します。"
+                body: "アプリを開くと続きの通知を予約します。",
+                timeSensitive: false
             ))
         }
         return plan.sorted { ($0.date, $0.id) < ($1.date, $1.id) }

@@ -1,7 +1,7 @@
 import { buildNotificationContent } from '../domain/notificationContent';
-import { generateNotificationSchedules } from '../domain/notificationSchedule';
+import { generateNotificationSchedules, isTimeSensitive } from '../domain/notificationSchedule';
 import { nowIso } from '../domain/time';
-import type { NotificationKind, Reminder, ReminderHistoryEntry, ReminderWithNotifications } from '../domain/types';
+import type { NotificationKind, NotificationSchedule, Reminder, ReminderHistoryEntry, ReminderWithNotifications } from '../domain/types';
 import { type ReminderInput, validateReminderInput } from '../domain/validation';
 import type { NativeBridge } from './bridge';
 import { createId as randomId } from './id';
@@ -18,6 +18,7 @@ interface StoredNotification {
   scheduledAt: string;
   title: string;
   body: string;
+  timeSensitive: boolean;
 }
 
 interface StoredReminder extends Reminder {
@@ -105,7 +106,7 @@ export class ReminderStore {
       const validated = validateReminderInput(input, now);
       const reminder: Reminder = { id, ...validated, createdAt: existing.createdAt, updatedAt: nowIso(now) };
       const notifications = reminder.scheduledAt === existing.scheduledAt
-        ? existing.notifications.map((item) => ({ ...item, ...buildNotificationContent(reminder, item.kind) }))
+        ? describe(reminder, existing.notifications)
         : this.schedule(reminder, now);
       const updated: StoredReminder = { ...reminder, completedAt: null, notifications };
       await this.save({ ...data, reminders: data.reminders.map((item) => item.id === id ? updated : item) });
@@ -153,8 +154,19 @@ export class ReminderStore {
   private async load(): Promise<StoredData> {
     if (this.data) return this.data;
     const json = await this.bridge().load();
-    this.data = json === null ? { version: DATA_VERSION, notificationsEnabled: true, reminders: [] } : parse(json);
-    return this.data;
+    if (json === null) {
+      this.data = { version: DATA_VERSION, notificationsEnabled: true, reminders: [] };
+      return this.data;
+    }
+    const data = parse(json);
+    // Reminders saved by an earlier version of the app get the texts of this one.
+    const renewed = {
+      ...data,
+      reminders: data.reminders.map((item) => ({ ...item, notifications: describe(item, item.notifications) })),
+    };
+    if (JSON.stringify(renewed) !== json) await this.save(renewed);
+    this.data = renewed;
+    return renewed;
   }
 
   /** The data in memory changes only after it is saved. */
@@ -176,8 +188,7 @@ export class ReminderStore {
   }
 
   private schedule(reminder: Reminder, now: Date): StoredNotification[] {
-    return generateNotificationSchedules(reminder.id, reminder.scheduledAt, now, this.createId)
-      .map(({ id, kind, scheduledAt }) => ({ id, kind, scheduledAt, ...buildNotificationContent(reminder, kind) }));
+    return describe(reminder, generateNotificationSchedules(reminder.id, reminder.scheduledAt, now, this.createId));
   }
 
   private remaining(item: StoredReminder): StoredNotification[] {
@@ -190,6 +201,20 @@ export class ReminderStore {
       .map(({ id, kind, scheduledAt }) => ({ id, reminderId: item.id, kind, scheduledAt }));
     return { ...toReminder(item), notifications, remainingNotificationCount: notifications.length };
   }
+}
+
+/** Each notification with what it shows and how it arrives. */
+function describe(
+  reminder: Reminder,
+  items: Array<Pick<NotificationSchedule, 'id' | 'kind' | 'scheduledAt'>>,
+): StoredNotification[] {
+  return items.map(({ id, kind, scheduledAt }) => ({
+    id,
+    kind,
+    scheduledAt,
+    ...buildNotificationContent(reminder, kind),
+    timeSensitive: isTimeSensitive({ kind, scheduledAt }, items, reminder.scheduledAt),
+  }));
 }
 
 function parse(json: string): StoredData {

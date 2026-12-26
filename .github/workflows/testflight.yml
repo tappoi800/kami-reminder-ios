@@ -62,7 +62,7 @@ jobs:
           printf '%s' "$ASC_KEY_P8" > "$KEY_PATH"
           echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
-      - name: Register the bundle ID if needed
+      - name: Register the bundle ID and its capabilities if needed
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -91,6 +91,12 @@ jobs:
                      CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
                      CODE_SIGNING_ALLOWED=NO
 
+      # The export keeps only the entitlements that the archived app is signed with, and it is not signed yet.
+      - name: Put the entitlements into the archive
+        run: |
+          codesign --force --sign - --entitlements ios/KamiReminder/KamiReminder.entitlements \
+                   build/app.xcarchive/Products/Applications/KamiReminder.app
+
       - name: Create ExportOptions.plist
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -101,7 +107,7 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
+            <key>destination</key><string>export</string>
             <key>teamID</key><string>${APPLE_TEAM_ID}</string>
             <key>signingStyle</key><string>automatic</string>
             <key>uploadSymbols</key><true/>
@@ -110,19 +116,33 @@ jobs:
           </plist>
           EOF
 
-      - name: Export, sign and upload to App Store Connect
+      - name: Export, sign, check and upload to App Store Connect
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          xcodebuild -exportArchive \
-                     -archivePath build/app.xcarchive \
-                     -exportPath build/export \
-                     -exportOptionsPlist build/ExportOptions.plist \
-                     -allowProvisioningUpdates \
-                     -authenticationKeyPath "$ASC_KEY_PATH" \
-                     -authenticationKeyID "$ASC_KEY_ID" \
-                     -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          export_archive() {
+            xcodebuild -exportArchive \
+                       -archivePath build/app.xcarchive \
+                       -exportPath "$1" \
+                       -exportOptionsPlist build/ExportOptions.plist \
+                       -allowProvisioningUpdates \
+                       -authenticationKeyPath "$ASC_KEY_PATH" \
+                       -authenticationKeyID "$ASC_KEY_ID" \
+                       -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          }
+          # First to a file, to see that the signed app may send Time Sensitive notifications.
+          export_archive build/export
+          unzip -q build/export/*.ipa -d build/signed
+          codesign -d --entitlements - --xml build/signed/Payload/KamiReminder.app > build/signed.plist 2>/dev/null
+          ALLOWED=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.usernotifications.time-sensitive' build/signed.plist || true)
+          if [ "$ALLOWED" != "true" ]; then
+            echo "::error::The signed app has no Time Sensitive entitlement"
+            exit 1
+          fi
+          echo "OK: the signed app may send Time Sensitive notifications"
+          /usr/libexec/PlistBuddy -c 'Set :destination upload' build/ExportOptions.plist
+          export_archive build/upload
 
       # Does not fail the upload; the group can also be made by hand later.
       - name: Make sure the internal TestFlight group exists
@@ -134,4 +154,4 @@ jobs:
 
       - name: Delete the API key
         if: always()
-        run: rm -rf "$RUNNER_TEMP/asc" build/ExportOptions.plist
+        run: rm -rf "$RUNNER_TEMP/asc" build/ExportOptions.plist build/signed.plist

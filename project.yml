@@ -7,7 +7,7 @@ options:
   developmentLanguage: ja
 settings:
   base:
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "0.2.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
@@ -30,6 +30,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.tappoi800.kamireminder
         PRODUCT_NAME: KamiReminder
         INFOPLIST_FILE: ios/KamiReminder/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ios/KamiReminder/KamiReminder.entitlements
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO

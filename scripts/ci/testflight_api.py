@@ -1,7 +1,7 @@
 """App Store Connect API helper for the TestFlight workflow.
 
 Usage:
-    python scripts/ci/testflight_api.py bundle  # register the bundle ID (App ID) if missing
+    python scripts/ci/testflight_api.py bundle  # register the bundle ID (App ID) if missing, with its capabilities
     python scripts/ci/testflight_api.py check   # fail if the app record does not exist
     python scripts/ci/testflight_api.py group   # make sure an internal TestFlight group exists
                                                 # and that the team's admin users are in it
@@ -25,6 +25,7 @@ import jwt
 
 API = "https://api.appstoreconnect.apple.com"
 GROUP_NAME = "Internal"
+CAPABILITY = "USERNOTIFICATIONS_TIMESENSITIVE"
 ADMIN_ROLES = {"ACCOUNT_HOLDER", "ADMIN"}
 
 
@@ -78,15 +79,16 @@ def find_app_id() -> str:
     return apps[0]["id"]
 
 
-def ensure_bundle_id() -> None:
+def ensure_bundle_id() -> str:
     """Register the explicit App ID (bundle ID) in the developer account if it is missing."""
     bundle_id = os.environ["BUNDLE_ID"]
     status, payload = call("GET", "/v1/bundleIds?filter[identifier]=" + urllib.parse.quote(bundle_id) + "&limit=200")
     if status != 200:
         fail("Could not list bundle IDs", status, payload)
-    if any(b.get("attributes", {}).get("identifier") == bundle_id for b in payload.get("data", [])):
-        print("OK: bundle ID already registered")
-        return
+    for b in payload.get("data", []):
+        if b.get("attributes", {}).get("identifier") == bundle_id:
+            print("OK: bundle ID already registered")
+            return b["id"]
     status, payload = call(
         "POST",
         "/v1/bundleIds",
@@ -100,6 +102,31 @@ def ensure_bundle_id() -> None:
     if status not in (200, 201):
         fail("Could not register the bundle ID", status, payload)
     print("OK: bundle ID registered")
+    return payload["data"]["id"]
+
+
+def ensure_capability(bundle_resource_id: str) -> None:
+    """Let the App ID use Time Sensitive notifications: without it the signed app loses the entitlement."""
+    status, payload = call("GET", f"/v1/bundleIds/{bundle_resource_id}/bundleIdCapabilities")
+    if status != 200:
+        fail("Could not list the bundle ID's capabilities", status, payload)
+    if any(c.get("attributes", {}).get("capabilityType") == CAPABILITY for c in payload.get("data", [])):
+        print("OK: Time Sensitive notifications already enabled")
+        return
+    status, payload = call(
+        "POST",
+        "/v1/bundleIdCapabilities",
+        {
+            "data": {
+                "type": "bundleIdCapabilities",
+                "attributes": {"capabilityType": CAPABILITY},
+                "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle_resource_id}}},
+            }
+        },
+    )
+    if status not in (200, 201):
+        fail("Could not enable Time Sensitive notifications", status, payload)
+    print("OK: Time Sensitive notifications enabled")
 
 
 def ensure_group(app_id: str) -> str:
@@ -179,7 +206,7 @@ def main() -> None:
         print("usage: testflight_api.py bundle|check|group")
         sys.exit(2)
     if mode == "bundle":
-        ensure_bundle_id()
+        ensure_capability(ensure_bundle_id())
         return
     app_id = find_app_id()
     if mode == "check":

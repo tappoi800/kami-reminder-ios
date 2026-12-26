@@ -7,17 +7,16 @@ const reminder = (content: string) => ({
 });
 
 describe('notification content', () => {
-  it('puts the first line in the title and the reason with Tokyo time before the other lines', () => {
-    expect(buildNotificationContent(reminder('通院\r\n\n  診察券を  持つ'), 'minutes_30')).toEqual({
-      title: '通院',
-      body: '予定まであと30分です。（7月13日 15:10）\n診察券を 持つ',
+  it('puts the time left and the Tokyo date in the title, the reminder as written in the body', () => {
+    expect(buildNotificationContent(reminder('通院\n\n診察券を持つ'), 'minutes_30')).toEqual({
+      title: 'あと30分（7月13日 15:10）',
+      body: '通院\n\n診察券を持つ',
     });
   });
 
-  it('has only the reason in the body of a one-line reminder', () => {
-    expect(buildNotificationContent(reminder('テスト'), 'at_time')).toEqual({
-      title: 'テスト',
-      body: '予定時刻になりました。（7月13日 15:10）',
-    });
+  it.each([
+    ['day_7', 'あと7日'], ['day_1', '予定は明日です'], ['same_day_6', '本日の予定です'], ['at_time', '予定時刻です'],
+  ] as const)('names %s', (kind, label) => {
+    expect(buildNotificationContent(reminder('通院'), kind).title).toBe(`${label}（7月13日 15:10）`);
   });
 });
