@@ -25,12 +25,77 @@ describe('reminder date-time parser', () => {
     expect(parse('2026 年 8 月 23 日')).toBe('2026-08-23T00:00:00.000Z');
     expect(parse('8月23日15:10')).toBe('2026-08-23T06:10:00.000Z');
     expect(parse('8 月 23 日')).toBe('2026-08-23T00:00:00.000Z');
-    expect(() => parse('1月1日')).toThrow('現在より後');
     expect(() => parse('2026年2月29日')).toThrow('存在しない日付');
   });
 
-  it('does not roll an omitted year into the next year', () => {
-    expect(() => parse('1/1 09:00')).toThrow('現在より後');
+  it('takes the next occurrence when the year is omitted', () => {
+    expect(parse('1/1 09:00')).toBe('2027-01-01T00:00:00.000Z');
+    expect(parse('1月1日')).toBe('2027-01-01T00:00:00.000Z');
+    expect(parse('7/12 12:01')).toBe('2026-07-12T03:01:00.000Z');
+    expect(parse('7/12 12:00')).toBe('2027-07-12T03:00:00.000Z');
+    expect(parse('2月末')).toBe('2027-02-28T00:00:00.000Z');
+    expect(parse('2/29', new Date('2027-12-01T03:00:00.000Z'))).toBe('2028-02-29T00:00:00.000Z');
+    expect(() => parse('2/29')).toThrow('存在しない日付');
+    expect(() => parse('2026/1/1')).toThrow('現在より後');
+    expect(() => parse('今年1月1日')).toThrow('現在より後');
+  });
+
+  it('combines every way to write the date with every way to write the time', () => {
+    const dates = [
+      '2027/1/3', '2027-01-03', '2027.1.3', '2027年1月3日', '2027年1/3', '来年1/3', '来年1月3日', '来年の1月の3日',
+      '1/3', '1月3日', '1/3(日)', '1月3日 日曜日', '２０２７／１／３',
+    ];
+    const times: [string, string][] = [
+      ['15:10', '06:10'], ['15時10分', '06:10'], ['午後3時10分', '06:10'], ['午後3:10', '06:10'], ['１５：１０', '06:10'],
+      ['15時', '06:00'], ['15時半', '06:30'], ['午前9時', '00:00'], ['正午', '03:00'], ['午後0時', '03:00'],
+    ];
+    for (const date of dates) {
+      expect(parse(date), date).toBe('2027-01-03T00:00:00.000Z');
+      for (const [time, utc] of times) {
+        for (const separator of [' ', '　 ', 'の', ' の ']) {
+          expect(parse(date + separator + time), date + separator + time).toBe(`2027-01-03T${utc}:00.000Z`);
+        }
+      }
+    }
+  });
+
+  it('lets a relative date take any time', () => {
+    expect(parse('明日15時')).toBe('2026-07-13T06:00:00.000Z');
+    expect(parse('あした15時半')).toBe('2026-07-13T06:30:00.000Z');
+    expect(parse('あさって')).toBe('2026-07-14T00:00:00.000Z');
+    expect(parse('しあさっての正午')).toBe('2026-07-15T03:00:00.000Z');
+    expect(parse('3日後 15時半')).toBe('2026-07-15T06:30:00.000Z');
+    expect(parse('来週の金曜 午後3時')).toBe('2026-07-24T06:00:00.000Z');
+    expect(parse('金曜の15時10分')).toBe('2026-07-17T06:10:00.000Z');
+    expect(parse('再来月末15時')).toBe('2026-09-30T06:00:00.000Z');
+    expect(parse('2ヶ月後の15時')).toBe('2026-09-12T06:00:00.000Z');
+    expect(parse('2か月後')).toBe('2026-09-12T00:00:00.000Z');
+    expect(parse('3時間半後')).toBe('2026-07-12T06:30:00.000Z');
+    expect(() => parse('1ヶ月後', new Date('2027-01-31T03:00:00.000Z'))).toThrow('存在しない日付');
+  });
+
+  it('ignores spaces unless they separate two numbers', () => {
+    for (const input of ['2027年1/3の15時', ' 2027 年 1 / 3 の 15 時 ', '2027年1/3 15 : 00']) {
+      expect(parse(input), input).toBe('2027-01-03T06:00:00.000Z');
+    }
+    expect(parse('1月3日15:10')).toBe(parse('1月3日 15:10'));
+    for (const input of ['1/315:10', '2027/1/315:10', '1 5時', '15:1 0', '1 0日']) {
+      expect(() => parse(input), input).toThrow('対応していない形式');
+    }
+  });
+
+  it('rejects text that leaves a slot open or fills it twice', () => {
+    expect(() => parse('来年20日')).toThrow('何月か');
+    for (const input of ['来月', '来月15時', '2027年', '1月', '来月の金曜']) expect(() => parse(input), input).toThrow('何日か');
+    for (const input of ['2027年 2027/1/3', '15時 16時', '明日 明後日']) expect(() => parse(input), input).toThrow('2回');
+    for (const input of ['来年の明日', '来年の来月3日', '明日 1/3']) expect(() => parse(input), input).toThrow('2通り');
+    expect(() => parse('明日30分後')).toThrow('単独');
+    expect(() => parse('2027/1/3(月)')).toThrow('曜日が合っていません');
+  });
+
+  it('rejects 12 with 午前 or 午後, which people read in two ways', () => {
+    expect(() => parse('午後12時')).toThrow('正午');
+    expect(() => parse('午前12:30')).toThrow('正午');
   });
 
   it('uses today for a future time and tomorrow for an elapsed time', () => {
@@ -146,7 +211,7 @@ describe('reminder date-time parser', () => {
   });
 
   it.each([
-    '2026-08-23 15:10', '来月', '2026/13/1', '24:00', '明日 9:5',
+    '来月', '2026/13/1', '来週', '今夜', '明日の朝', '1210', '15:10:00', '1/20/2027', '(金)15:10', '末', '明日の', 'の明日', '24:00', '明日 9:5',
     '0日後', '-1日後', '1.5日後', '0分後', '-3時間後', '1.5時間後', '1時間0分後',
     '15時60分', '明日15:10ごろ',
   ])(

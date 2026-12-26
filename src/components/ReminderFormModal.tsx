@@ -70,7 +70,7 @@ export function ReminderFormModal({ reminder, onCancel, onSave }: Props) {
           />
           {errors.scheduledAtText && <small className="field-error">{errors.scheduledAtText}</small>}
           {interpretation && <small id="scheduled-at-help" className="interpretation">解釈結果: {interpretation}</small>}
-          {!interpretation && <small id="scheduled-at-help" className="input-help">例: 2026/8/23 15:10、明日、金曜 15:10</small>}
+          {!interpretation && <small id="scheduled-at-help" className="input-help">例: 2027/1/20 15:10、1月20日 午後3時、明日15時</small>}
         </label>
         <div className="modal-actions">
           <button type="button" className="secondary-button" onClick={onCancel} disabled={saving}>キャンセル</button>
